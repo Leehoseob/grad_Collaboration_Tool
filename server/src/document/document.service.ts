@@ -68,10 +68,7 @@ export class DocumentService {
       where: { id: documentId, workspaceId },
       include: {
         author: { select: { id: true, name: true, email: true } },
-        comments: {
-          include: { author: { select: { id: true, name: true, email: true } } },
-          orderBy: { createdAt: 'asc' },
-        },
+        // comments는 targetType="document" && targetId=id로 별도 조회
       },
     });
 

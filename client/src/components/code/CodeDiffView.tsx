@@ -5,6 +5,8 @@ import { Commit, PullRequest, CodeFile, CodeLine } from '../../types/workspace';
 import { useState } from 'react';
 
 interface CodeDiffViewProps {
+  workspaceId: string;
+  repositoryId: string;
   activity: Commit | PullRequest | null;
   onLineSelect: (lineNumber: number | null) => void;
   selectedLineNumber: number | null;

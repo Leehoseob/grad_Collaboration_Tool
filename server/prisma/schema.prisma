@@ -15,19 +15,20 @@ datasource db {
 // ============================================
 model User {
   id        String   @id @default(cuid()) // 고유 ID
-  email     String   @unique              // 이메일 (로그인용, 유니크)
-  password  String                        // 비밀번호 (bcrypt 해시)
-  name      String                        // 사용자 이름
-  avatar    String?                       // 아바타 URL (선택)
+  email     String   @unique // 이메일 (로그인용, 유니크)
+  password  String // 비밀번호 (bcrypt 해시)
+  name      String // 사용자 이름
+  avatar    String? // 아바타 URL (선택)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  workspaceMembers WorkspaceMember[] // 참여한 워크스페이스들
-  createdDocuments  Document[]        @relation("DocumentAuthor") // 작성한 문서들
-  createdTasks      Task[]            @relation("TaskAuthor")     // 생성한 태스크들
-  assignedTasks     Task[]            @relation("TaskAssignee")    // 할당받은 태스크들
-  comments          Comment[]         // 작성한 코멘트들
+  workspaceMembers     WorkspaceMember[] // 참여한 워크스페이스들
+  createdDocuments     Document[]        @relation("DocumentAuthor") // 작성한 문서들
+  createdTasks         Task[]            @relation("TaskAuthor") // 생성한 태스크들
+  assignedTasks        Task[]            @relation("TaskAssignee") // 할당받은 태스크들
+  comments             Comment[] // 작성한 코멘트들
+  whiteboardOperations WhiteboardOperation[] // 화이트보드 오퍼레이션들
 }
 
 // ============================================
@@ -35,16 +36,18 @@ model User {
 // ============================================
 model Workspace {
   id          String   @id @default(cuid())
-  name        String                        // 워크스페이스 이름
-  description String?                      // 설명 (선택)
+  name        String // 워크스페이스 이름
+  description String? // 설명 (선택)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
-  members   WorkspaceMember[] // 멤버 목록 (다대다 관계)
-  documents Document[]        // 포함된 문서들
-  tasks     Task[]            // 포함된 태스크들
-  comments  Comment[]          // 포함된 코멘트들
+  members      WorkspaceMember[] // 멤버 목록 (다대다 관계)
+  documents    Document[] // 포함된 문서들
+  tasks        Task[] // 포함된 태스크들
+  comments     Comment[] // 포함된 코멘트들
+  repositories Repository[] // Git 저장소들
+  whiteboard   Whiteboard? // 화이트보드 (워크스페이스당 하나)
 }
 
 // ============================================
@@ -53,10 +56,10 @@ model Workspace {
 // User와 Workspace의 다대다 관계를 위한 중간 테이블
 model WorkspaceMember {
   id          String   @id @default(cuid())
-  workspaceId String                        // 워크스페이스 ID
-  userId      String                        // 사용자 ID
-  role        String   @default("member")  // 역할: owner, admin, member
-  joinedAt    DateTime @default(now())     // 참여일
+  workspaceId String // 워크스페이스 ID
+  userId      String // 사용자 ID
+  role        String   @default("member") // 역할: owner, admin, member
+  joinedAt    DateTime @default(now()) // 참여일
 
   // Relations
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -65,7 +68,7 @@ model WorkspaceMember {
   // 제약조건: 한 사용자는 한 워크스페이스에 한 번만 참여 가능
   @@unique([workspaceId, userId])
   @@index([workspaceId]) // 워크스페이스별 멤버 조회 최적화
-  @@index([userId])      // 사용자별 워크스페이스 조회 최적화
+  @@index([userId]) // 사용자별 워크스페이스 조회 최적화
 }
 
 // ============================================
@@ -73,17 +76,17 @@ model WorkspaceMember {
 // ============================================
 model Document {
   id          String   @id @default(cuid())
-  workspaceId String                        // 소속 워크스페이스
-  title       String                        // 문서 제목
-  content     String   @default("")        // 문서 내용 (Markdown)
-  authorId    String                        // 작성자 ID
+  workspaceId String // 소속 워크스페이스
+  title       String // 문서 제목
+  content     String   @default("") // 문서 내용 (Markdown)
+  authorId    String // 작성자 ID
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   author    User      @relation("DocumentAuthor", fields: [authorId], references: [id])
-  comments  Comment[] // 문서에 달린 코멘트들
+  // comments는 targetType="document" && targetId=id로 조회
 
   // 인덱스: 워크스페이스별 문서 조회, 작성자별 문서 조회 최적화
   @@index([workspaceId])
@@ -94,23 +97,23 @@ model Document {
 // 5. Task (태스크)
 // ============================================
 model Task {
-  id          String   @id @default(cuid())
-  workspaceId String                        // 소속 워크스페이스
-  title       String                        // 태스크 제목
-  description String?                       // 설명 (선택)
-  status      String   @default("todo")    // 상태: todo, doing, done
-  priority    String?  @default("medium")  // 우선순위: low, medium, high (선택)
-  assigneeId  String?                      // 담당자 ID (선택)
-  authorId    String                        // 생성자 ID
-  dueDate     DateTime?                     // 마감일 (선택)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id          String    @id @default(cuid())
+  workspaceId String // 소속 워크스페이스
+  title       String // 태스크 제목
+  description String? // 설명 (선택)
+  status      String    @default("todo") // 상태: todo, doing, done
+  priority    String?   @default("medium") // 우선순위: low, medium, high (선택)
+  assigneeId  String? // 담당자 ID (선택)
+  authorId    String // 생성자 ID
+  dueDate     DateTime? // 마감일 (선택)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   // Relations
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   author    User      @relation("TaskAuthor", fields: [authorId], references: [id])
   assignee  User?     @relation("TaskAssignee", fields: [assigneeId], references: [id])
-  comments  Comment[] // 태스크에 달린 코멘트들
+  // comments는 targetType="task" && targetId=id로 조회
 
   // 인덱스: 워크스페이스별 태스크 조회, 상태별 필터링 최적화
   @@index([workspaceId])
@@ -123,20 +126,76 @@ model Task {
 // Document 또는 Task에 달 수 있는 범용 코멘트
 model Comment {
   id          String   @id @default(cuid())
-  workspaceId String                        // 소속 워크스페이스
-  targetType  String                        // 대상 타입: "document" 또는 "task"
-  targetId    String                        // 대상 ID (document.id 또는 task.id)
-  content     String                        // 코멘트 내용
-  authorId    String                        // 작성자 ID
-  mentions    String[]                      // 멘션된 사용자 ID 배열 (예: ["userId1", "userId2"])
+  workspaceId String // 소속 워크스페이스
+  targetType  String // 대상 타입: "document" 또는 "task"
+  targetId    String // 대상 ID (document.id 또는 task.id)
+  content     String // 코멘트 내용
+  authorId    String // 작성자 ID
+  mentions    String[] // 멘션된 사용자 ID 배열 (예: ["userId1", "userId2"])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   author    User      @relation(fields: [authorId], references: [id])
+  // document와 task는 targetType과 targetId로 조회 (다형성 관계)
 
   // 인덱스: 특정 대상(document/task)의 코멘트 조회 최적화
   @@index([workspaceId, targetType, targetId])
   @@index([authorId])
+}
+
+// ============================================
+// 7. Repository (Git 저장소)
+// ============================================
+model Repository {
+  id            String   @id @default(cuid())
+  workspaceId   String // 소속 워크스페이스
+  name          String // 저장소 이름
+  description   String? // 설명 (선택)
+  path          String // bare repo 경로
+  isInitialized Boolean  @default(false) // bare repo 생성 여부 (Lazy Creation)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name]) // 워크스페이스 내에서 이름 유니크
+  // 인덱스: 워크스페이스별 저장소 조회 최적화
+  @@index([workspaceId])
+}
+
+// ============================================
+// 8. Whiteboard (화이트보드)
+// ============================================
+model Whiteboard {
+  id          String   @id @default(cuid())
+  workspaceId String   @unique // 워크스페이스당 하나의 화이트보드
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  operations WhiteboardOperation[] // 화이트보드 오퍼레이션들
+}
+
+// ============================================
+// 9. WhiteboardOperation (화이트보드 오퍼레이션)
+// ============================================
+model WhiteboardOperation {
+  id           String   @id @default(cuid())
+  whiteboardId String   // 소속 화이트보드
+  userId       String   // 사용자 ID
+  type         String   // 오퍼레이션 타입 (draw, erase, etc.)
+  data         String   // 오퍼레이션 데이터 (JSON)
+  createdAt    DateTime @default(now())
+
+  // Relations
+  whiteboard Whiteboard @relation(fields: [whiteboardId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id])
+
+  // 인덱스: 화이트보드별 오퍼레이션 조회 최적화
+  @@index([whiteboardId])
+  @@index([createdAt])
 }

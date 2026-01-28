@@ -4,26 +4,46 @@
 import { useState, useEffect } from 'react';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { WorkspaceMode, Workspace } from '../../types/workspace';
-
-// 더미 워크스페이스 데이터 (나중에 API로 대체)
-const DUMMY_WORKSPACES: Workspace[] = [
-  { id: '1', name: '프로젝트 A', description: '메인 프로젝트' },
-  { id: '2', name: '프로젝트 B', description: '서브 프로젝트' },
-];
+import api from '../../services/api';
 
 export default function Sidebar() {
   const { workspaces, currentWorkspace, setCurrentWorkspace, currentMode, setCurrentMode, setWorkspaces } = useWorkspace();
   const [expanded, setExpanded] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // 초기 워크스페이스 로드 (더미 데이터)
+  // 초기 워크스페이스 로드 (API에서 가져오기)
   useEffect(() => {
-    if (workspaces.length === 0) {
-      setWorkspaces(DUMMY_WORKSPACES);
-      // 첫 번째 워크스페이스를 기본 선택
-      if (!currentWorkspace && DUMMY_WORKSPACES.length > 0) {
-        setCurrentWorkspace(DUMMY_WORKSPACES[0]);
+    const fetchWorkspaces = async () => {
+      if (workspaces.length > 0) {
+        // 이미 로드된 경우 스킵
+        return;
       }
-    }
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const response = await api.get('/workspaces');
+        const fetchedWorkspaces: Workspace[] = response.data;
+        
+        setWorkspaces(fetchedWorkspaces);
+        
+        // 첫 번째 워크스페이스를 기본 선택
+        if (!currentWorkspace && fetchedWorkspaces.length > 0) {
+          setCurrentWorkspace(fetchedWorkspaces[0]);
+        }
+      } catch (err: any) {
+        console.error('[Sidebar] 워크스페이스 로드 실패:', err);
+        setError('워크스페이스를 불러올 수 없습니다.');
+        // 에러 발생 시 빈 배열로 설정
+        setWorkspaces([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchWorkspaces();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // 초기 마운트 시 한 번만 실행
 
@@ -32,18 +52,27 @@ export default function Sidebar() {
     setCurrentWorkspace(workspace);
   };
 
-  // 새 워크스페이스 생성 (더미)
-  const handleCreateWorkspace = () => {
+  // 새 워크스페이스 생성
+  const handleCreateWorkspace = async () => {
     const name = prompt('워크스페이스 이름을 입력하세요:');
     if (!name) return;
-    
-    const newWorkspace: Workspace = {
-      id: Date.now().toString(),
-      name,
-      description: '',
-    };
-    setWorkspaces([...workspaces, newWorkspace]);
-    setCurrentWorkspace(newWorkspace);
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await api.post('/workspaces', { name });
+      const newWorkspace: Workspace = response.data;
+      
+      setWorkspaces([...workspaces, newWorkspace]);
+      setCurrentWorkspace(newWorkspace);
+    } catch (err: any) {
+      console.error('[Sidebar] 워크스페이스 생성 실패:', err);
+      setError(err.response?.data?.message || '워크스페이스 생성에 실패했습니다.');
+      alert(err.response?.data?.message || '워크스페이스 생성에 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // 모드 메뉴 정의 (고정 구조)
@@ -79,27 +108,34 @@ export default function Sidebar() {
           {/* 워크스페이스 목록 */}
           <div className="p-4 border-b border-gray-200">
             <h2 className="text-xs font-semibold text-gray-500 uppercase mb-2">워크스페이스</h2>
-            <div className="space-y-1">
-              {workspaces.map((ws) => (
+            {loading && workspaces.length === 0 ? (
+              <div className="text-sm text-gray-500 py-2">로딩 중...</div>
+            ) : error && workspaces.length === 0 ? (
+              <div className="text-sm text-red-500 py-2">{error}</div>
+            ) : (
+              <div className="space-y-1">
+                {workspaces.map((ws) => (
+                  <button
+                    key={ws.id}
+                    onClick={() => handleSelectWorkspace(ws)}
+                    className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
+                      currentWorkspace?.id === ws.id
+                        ? 'bg-blue-100 text-blue-900 font-medium'
+                        : 'text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {ws.name}
+                  </button>
+                ))}
                 <button
-                  key={ws.id}
-                  onClick={() => handleSelectWorkspace(ws)}
-                  className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
-                    currentWorkspace?.id === ws.id
-                      ? 'bg-blue-100 text-blue-900 font-medium'
-                      : 'text-gray-700 hover:bg-gray-200'
-                  }`}
+                  onClick={handleCreateWorkspace}
+                  disabled={loading}
+                  className="w-full text-left px-3 py-2 rounded-md text-sm text-blue-600 hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {ws.name}
+                  {loading ? '생성 중...' : '+ 새 워크스페이스'}
                 </button>
-              ))}
-              <button
-                onClick={handleCreateWorkspace}
-                className="w-full text-left px-3 py-2 rounded-md text-sm text-blue-600 hover:bg-blue-50 transition-colors"
-              >
-                + 새 워크스페이스
-              </button>
-            </div>
+              </div>
+            )}
           </div>
 
           {/* 모드 메뉴 */}

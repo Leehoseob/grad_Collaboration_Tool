@@ -1,10 +1,13 @@
 // 좌측: Code Activity List 컴포넌트
 // GitHub 스타일의 Commit / Pull Request 리스트
 
+import { useState, useEffect } from 'react';
 import { Commit, PullRequest } from '../../types/workspace';
+import api from '../../services/api';
 
 interface CodeActivityListProps {
   workspaceId: string;
+  repositoryId: string | null;
   onSelectActivity: (activity: Commit | PullRequest | null) => void;
   selectedActivityId: string | null;
 }
@@ -71,14 +74,109 @@ const DUMMY_PULL_REQUESTS: PullRequest[] = [
 
 export default function CodeActivityList({
   workspaceId,
+  repositoryId,
   onSelectActivity,
   selectedActivityId,
 }: CodeActivityListProps) {
-  // Pull Request와 Commit을 시간순으로 정렬
-  const allActivities: Array<Commit | PullRequest> = [
-    ...DUMMY_PULL_REQUESTS,
-    ...DUMMY_COMMITS,
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const [commits, setCommits] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (repositoryId) {
+      loadCommits();
+    } else {
+      setCommits([]);
+    }
+  }, [workspaceId, repositoryId]);
+
+  const loadCommits = async () => {
+    if (!repositoryId) return;
+    
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await api.get(
+        `/git/workspaces/${workspaceId}/repositories/${repositoryId}/commits`,
+      );
+      
+      // API 응답을 Commit 형식으로 변환
+      const formattedCommits = response.data.map((commit: any) => ({
+        id: commit.hash,
+        hash: commit.shortHash,
+        message: commit.message,
+        author: commit.author,
+        createdAt: commit.date,
+      }));
+      
+      setCommits(formattedCommits);
+    } catch (err: any) {
+      console.error('커밋 목록 로드 실패:', err);
+      setError(err.response?.data?.message || '커밋 목록을 불러오는데 실패했습니다.');
+      setCommits([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 저장소가 선택되지 않았으면 안내 메시지 표시
+  if (!repositoryId) {
+    return (
+      <div className="h-full flex items-center justify-center bg-gray-50">
+        <div className="text-center px-4">
+          <p className="text-gray-500 text-sm">저장소를 선택하면</p>
+          <p className="text-gray-500 text-sm">커밋 목록이 표시됩니다.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="h-full flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
+          <p className="text-xs text-gray-500">커밋 로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="h-full flex items-center justify-center bg-gray-50 p-4">
+        <div className="text-center">
+          <p className="text-xs text-red-600 mb-2">{error}</p>
+          <button
+            onClick={loadCommits}
+            className="text-xs text-blue-600 hover:text-blue-800 underline"
+          >
+            다시 시도
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (commits.length === 0) {
+    return (
+      <div className="h-full flex items-center justify-center bg-gray-50">
+        <div className="text-center px-4">
+          <p className="text-sm text-gray-500">커밋이 없습니다.</p>
+          <p className="text-xs text-gray-400 mt-1">
+            저장소가 비어있거나 아직 커밋이 없습니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  // 실제 커밋 데이터 사용 (더미 데이터는 fallback)
+  const allActivities: Array<Commit | PullRequest> = commits.length > 0
+    ? commits.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    : [
+        ...DUMMY_PULL_REQUESTS,
+        ...DUMMY_COMMITS,
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const getStatusIcon = (activity: Commit | PullRequest) => {
     if ('status' in activity) {

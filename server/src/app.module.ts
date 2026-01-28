@@ -7,6 +7,7 @@ import { TaskModule } from './task/task.module';
 import { CommentModule } from './comment/comment.module';
 import { WhiteboardModule } from './whiteboard/whiteboard.module';
 import { AiModule } from './ai/ai.module';
+import { GitModule } from './git/git.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { AiModule } from './ai/ai.module';
     CommentModule,
     WhiteboardModule,
     AiModule,
+    GitModule,
   ],
 })
 export class AppModule {}

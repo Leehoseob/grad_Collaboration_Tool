@@ -24,8 +24,26 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      console.error('[API] 401 Unauthorized 에러 발생');
+      console.error('[API] 에러 상세:', {
+        url: error.config?.url,
+        method: error.config?.method,
+        status: error.response?.status,
+        data: error.response?.data,
+        message: error.message,
+      });
+      
+      // 로그아웃 처리
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      
+      // 현재 페이지가 로그인 페이지가 아닐 때만 리다이렉트
+      if (window.location.pathname !== '/login') {
+        console.log('[API] /login으로 리다이렉트');
+        // 약간의 딜레이를 주어 콘솔 로그가 보이도록
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 100);
+      }
     }
     return Promise.reject(error);
   }

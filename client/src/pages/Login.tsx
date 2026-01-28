@@ -17,11 +17,34 @@ export default function Login() {
     setLoading(true);
 
     try {
+      console.log('[Login] 로그인 시도:', { email });
       const response = await api.post('/auth/login', { email, password });
+      console.log('[Login] 로그인 성공:', response.data);
+      
+      // 상태 업데이트
       login(response.data.token, response.data.user);
-      navigate('/workspace');
+      
+      // 상태 확인
+      const authState = useAuthStore.getState();
+      console.log('[Login] 업데이트된 인증 상태:', {
+        isAuthenticated: authState.isAuthenticated,
+        hasToken: !!authState.token,
+        hasUser: !!authState.user,
+      });
+      
+      // 네비게이션 - 상태 업데이트 후 약간의 딜레이를 주고 강제 리로드
+      console.log('[Login] /workspace로 이동 시도');
+      setTimeout(() => {
+        window.location.href = '/workspace';
+      }, 100);
     } catch (err: any) {
-      setError(err.response?.data?.message || '로그인에 실패했습니다.');
+      console.error('[Login] 로그인 실패:', err);
+      console.error('[Login] 에러 상세:', {
+        message: err.message,
+        response: err.response?.data,
+        status: err.response?.status,
+      });
+      setError(err.response?.data?.message || err.message || '로그인에 실패했습니다.');
     } finally {
       setLoading(false);
     }

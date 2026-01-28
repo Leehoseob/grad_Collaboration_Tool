@@ -5,7 +5,15 @@ import Register from './pages/Register';
 import WorkspacePage from './pages/WorkspacePage';
 
 function App() {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user, token } = useAuthStore();
+
+  // 디버깅: 인증 상태 로그
+  console.log('[App] 인증 상태:', {
+    isAuthenticated,
+    hasUser: !!user,
+    hasToken: !!token,
+    currentPath: window.location.pathname,
+  });
 
   return (
     <BrowserRouter>
